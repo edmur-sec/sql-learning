@@ -8,10 +8,19 @@ My notes and exercises from learning SQL, using SQLite and the [Chinook](https:/
 - [Notes (Russian)](notes/day1.md) — the original Russian version of the same notes.
 - [Queries](sql/day1.sql) — `SELECT`, `WHERE`, `DISTINCT`, `ORDER BY`, `LIMIT` / `OFFSET`, `AND` / `OR`, `LIKE`.
 
+## Day 2 — Aggregates, grouping and CASE
+
+- [Notes (English)](notes/day2.en.md) — `COUNT(*)` vs `COUNT(column)` vs `COUNT(DISTINCT ...)`, SQL injection basics ("through the eyes of an attacker"), and answers to the self-check questions.
+- [Notes (Russian)](notes/day2.md) — the original Russian version of the same notes.
+- [Queries](sql/day2.sql) — rounding, string concatenation, `NULL`, `COUNT` / `SUM` / `AVG`, `GROUP BY`, `HAVING`, `CASE`.
+- [Injection demo](demo/injection_demo.py) — a small Python script showing how string concatenation turns input into code, and how a parameterized query stops it (local Chinook database only).
+
 ## How to run
 
 The database file is not included in this repository. Download `chinook.db` (SQLite version) into `data/`, then run:
 
 ```bash
 sqlite3 data/chinook.db < sql/day1.sql
+sqlite3 data/chinook.db < sql/day2.sql
+python3 demo/injection_demo.py
 ```
