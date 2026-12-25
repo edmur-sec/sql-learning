@@ -15,6 +15,12 @@ My notes and exercises from learning SQL, using SQLite and the [Chinook](https:/
 - [Queries](sql/day2.sql) — rounding, string concatenation, `NULL`, `COUNT` / `SUM` / `AVG`, `GROUP BY`, `HAVING`, `CASE`.
 - [Injection demo](demo/injection_demo.py) — a small Python script showing how string concatenation turns input into code, and how a parameterized query stops it (local Chinook database only).
 
+## Day 3 — JOINs, subqueries and UNION
+
+- [Notes (English)](notes/day3.en.md) — mistakes and lessons (`ORDER BY ... DESC`, `JOIN` chains, counting distinct customers), the database schema via `sqlite_master`, `UNION` vs `UNION ALL`, terms, and answers to the self-check questions.
+- [Notes (Russian)](notes/day3.md) — the original Russian version of the same notes.
+- [Queries](sql/day3.sql) — `INNER JOIN` / `LEFT JOIN` / `RIGHT JOIN`, self-join, multi-table `JOIN` chains, `GROUP BY` over joins, subqueries, `UNION` / `UNION ALL`.
+
 ## How to run
 
 The database file is not included in this repository. Download `chinook.db` (SQLite version) into `data/`, then run:
@@ -22,5 +28,6 @@ The database file is not included in this repository. Download `chinook.db` (SQL
 ```bash
 sqlite3 data/chinook.db < sql/day1.sql
 sqlite3 data/chinook.db < sql/day2.sql
+sqlite3 data/chinook.db < sql/day3.sql
 python3 demo/injection_demo.py
 ```
