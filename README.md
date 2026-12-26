@@ -21,6 +21,26 @@ My notes and exercises from learning SQL, using SQLite and the [Chinook](https:/
 - [Notes (Russian)](notes/day3.md) — the original Russian version of the same notes.
 - [Queries](sql/day3.sql) — `INNER JOIN` / `LEFT JOIN` / `RIGHT JOIN`, self-join, multi-table `JOIN` chains, `GROUP BY` over joins, subqueries, `UNION` / `UNION ALL`.
 
+## Day 4 — Transactions, foreign keys, and my own database
+
+- [Notes (Russian)](notes/day4.md) — transaction and foreign key experiments, the tracker project, and answers to the self-check questions.
+- [Schema](sql/schema.sql), [data](sql/seed.sql) and [queries](sql/queries.sql) of a small database that tracks my learning.
+
+```mermaid
+erDiagram
+    PLATFORMS ||--o{ CHALLENGES : contains
+    USERS ||--o{ SOLVES : makes
+    CHALLENGES ||--o{ SOLVES : has
+```
+
+To build the tracker database:
+
+```bash
+sqlite3 data/tracker.db < sql/schema.sql
+sqlite3 data/tracker.db < sql/seed.sql
+sqlite3 data/tracker.db < sql/queries.sql
+```
+
 ## How to run
 
 The database file is not included in this repository. Download `chinook.db` (SQLite version) into `data/`, then run:
