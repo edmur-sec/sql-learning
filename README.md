@@ -23,22 +23,16 @@ My notes and exercises from learning SQL, using SQLite and the [Chinook](https:/
 
 ## Day 4 — Transactions, foreign keys, and my own database
 
-- [Notes (Russian)](notes/day4.md) — transaction and foreign key experiments, the tracker project, and answers to the self-check questions.
-- [Schema](sql/schema.sql), [data](sql/seed.sql) and [queries](sql/queries.sql) of a small database that tracks my learning.
+- [Notes (English)](notes/day4.en.md) — transaction and foreign key experiments, the learning tracker project, mistakes and lessons, and answers to the self-check questions.
+- [Notes (Russian)](notes/day4.md) — the original Russian version of the same notes.
+- [Queries](sql/day4.sql) — `BEGIN` / `COMMIT` / `ROLLBACK`, `PRAGMA foreign_keys`, `UPDATE`, `DELETE`, `INSERT` (run on a copy of Chinook).
+- Tracker project: [schema](sql/schema.sql), [data](sql/seed.sql) and [queries](sql/queries.sql) of a small database that tracks my learning.
 
 ```mermaid
 erDiagram
     PLATFORMS ||--o{ CHALLENGES : contains
     USERS ||--o{ SOLVES : makes
     CHALLENGES ||--o{ SOLVES : has
-```
-
-To build the tracker database:
-
-```bash
-sqlite3 data/tracker.db < sql/schema.sql
-sqlite3 data/tracker.db < sql/seed.sql
-sqlite3 data/tracker.db < sql/queries.sql
 ```
 
 ## How to run
@@ -49,5 +43,15 @@ The database file is not included in this repository. Download `chinook.db` (SQL
 sqlite3 data/chinook.db < sql/day1.sql
 sqlite3 data/chinook.db < sql/day2.sql
 sqlite3 data/chinook.db < sql/day3.sql
+cp data/chinook.db data/play.db
+sqlite3 data/play.db < sql/day4.sql
 python3 demo/injection_demo.py
+```
+
+The learning tracker database from day 4 is built from the files in the repository:
+
+```bash
+sqlite3 data/tracker.db < sql/schema.sql
+sqlite3 data/tracker.db < sql/seed.sql
+sqlite3 data/tracker.db < sql/queries.sql
 ```

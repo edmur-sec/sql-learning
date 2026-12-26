@@ -1,5 +1,8 @@
 # День 4 — транзакции, внешние ключи и своя база
 
+Сегодня: транзакции (`BEGIN`, `COMMIT`, `ROLLBACK`), проверка внешних ключей и своя база для учёта обучения.
+Эксперименты лежат в `sql/day4.sql`, проект — в `sql/schema.sql`, `sql/seed.sql` и `sql/queries.sql`.
+
 Блок 3 (30 минут): эксперименты на копии базы Chinook. Оригинал `data/chinook.db` не меняется.
 
 ```bash
@@ -283,6 +286,27 @@ erDiagram
 - [x] сделано
 
 В `README.md` добавлены три связи: площадка → задания, пользователь → решения, задание → решения.
+
+## Проверка ограничений
+
+- [x] Проверено: дубль логина, роль `superuser` и сложность 7 база отвергает
+
+```sql
+INSERT INTO Users (Username, Password) VALUES ('Edmur', 'test');
+-- UNIQUE constraint failed: Users.Username
+
+INSERT INTO Users (Username, Password, Role) VALUES ('tester', 'test', 'superuser');
+-- CHECK constraint failed: Role IN ('user', 'admin')
+
+INSERT INTO Challenges (PlatformId, Title, Category, Difficulty) VALUES (6, 'Bandit 21', 'linux', 7);
+-- CHECK constraint failed: Difficulty IN (1,2,3,4,5)
+```
+
+**Почему так (моё объяснение).** Базу я создавал сам, поэтому знаю:
+
+- роль может быть только `user` или `admin`: на столбце стоит `CHECK`, и `superuser` он не пропустит;
+- сложность 7 невозможна: в `CHECK` перечислены только 1, 2, 3, 4, 5;
+- логин не может повториться: на нём стоит `UNIQUE`.
 
 ## Бонус
 
