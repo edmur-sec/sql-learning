@@ -35,6 +35,15 @@ erDiagram
     CHALLENGES ||--o{ SOLVES : has
 ```
 
+## Day 5 — Python, PostgreSQL, and access rights
+
+- [Notes (English)](notes/day5.en.md) — the Python tracker program, porting the schema to PostgreSQL, a read-only role lab, mistakes and lessons, and answers to the self-check questions.
+- [Notes (Russian)](notes/day5.md) — the original Russian version of the same notes.
+- [Tracker program](tracker.py) — a menu-driven `sqlite3` program: search challenges, add a solve, statistics; parameterized queries only.
+- [PostgreSQL schema](sql/schema_pg.sql) and [data](sql/seed_pg.sql) — the tracker database without explicit `id` values.
+- [Queries](sql/day5.sql) — `CREATE ROLE`, `GRANT`, `SET ROLE`, and a strict typing check.
+- Python `sqlite3` warm-up: [create and fill a table](demo/SQL_base.py), then [read and update it](demo/SQL_base2.py).
+
 ## How to run
 
 The database file is not included in this repository. Download `chinook.db` (SQLite version) into `data/`, then run:
@@ -54,4 +63,18 @@ The learning tracker database from day 4 is built from the files in the reposito
 sqlite3 data/tracker.db < sql/schema.sql
 sqlite3 data/tracker.db < sql/seed.sql
 sqlite3 data/tracker.db < sql/queries.sql
+```
+
+The day 5 program works with that SQLite database (run it from the project folder):
+
+```bash
+python3 tracker.py
+```
+
+The PostgreSQL part of day 5 needs a `tracker` database. Change the role name `anonim` in `sql/day5.sql` to your own:
+
+```bash
+psql -d tracker -f sql/schema_pg.sql
+psql -d tracker -f sql/seed_pg.sql
+sudo -u postgres psql tracker < sql/day5.sql
 ```
