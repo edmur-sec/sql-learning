@@ -11,11 +11,6 @@ INSERT INTO platforms (id, name, address) VALUES
 (7, 'PortSwigger', 'https://portswigger.net/web-security');
 
 
-INSERT INTO Users (id, Username, Password, Role) VALUES
-(1, 'Edmur', '12345', 'user'),
-(2, 'Test_user', '54321', 'user'),
-(3, 'God', '777', 'admin');
-
 
 INSERT INTO Challenges (id, PlatformId, Title, Category, Difficulty) VALUES
 (1, 1, 'Lesson 1', 'sql', 2),

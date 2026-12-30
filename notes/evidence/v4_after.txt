@@ -1,0 +1,9 @@
+Script started on 2026-12-30 21:08:56+03:00 [COMMAND="sqlite3 data/tracker.db 'SELECT Username, hex(PasswordHash), hex(Salt) FROM Users'" TERM="xterm-256color" TTY="/dev/pts/2" COLUMNS="212" LINES="47"]
+╭──────────┬──────────────────────────────────────────────────────────────────┬──────────────────────────────────╮
+│ Username │                        hex(PasswordHash)                         │            hex(Salt)             │
+╞══════════╪══════════════════════════════════════════════════════════════════╪══════════════════════════════════╡
+│ Edmur    │ FF1FA9425B9F31ADFE2532D6A946AED2894937C76E3C6CB73DBDA6583675DE17 │ 8CE826EBBA220AA3021A01CE3C2275FF │
+│ God      │ 138DF9095F3B13D93F6ED968919D844AFFAB1E3AED09941B02800E0769A3D911 │ EE639B468CC548D15985E1639C2C07D1 │
+╰──────────┴──────────────────────────────────────────────────────────────────┴──────────────────────────────────╯
+
+Script done on 2026-12-30 21:08:56+03:00 [COMMAND_EXIT_CODE="0"]

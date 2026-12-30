@@ -1,0 +1,12 @@
+Script started on 2026-12-30 19:34:28+03:00 [COMMAND="python3 tracker_vulnerable.py" TERM="xterm-256color" TTY="/dev/pts/2" COLUMNS="212" LINES="47"]
+Please enter your username: God'-- 
+Please Enter your password: sssss
+Hello God, your status is admin
+
+1 — найти задание
+2 — добавить решение
+3 — статистика
+0 — выход
+Выбор: 0
+
+Script done on 2026-12-30 19:35:01+03:00 [COMMAND_EXIT_CODE="0"]

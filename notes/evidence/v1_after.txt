@@ -1,0 +1,10 @@
+Script started on 2026-12-30 21:04:55+03:00 [COMMAND="python3 tracker.py" TERM="xterm-256color" TTY="/dev/pts/2" COLUMNS="212" LINES="47"]
+
+1 — Login
+2 — Create account
+Enter a number: 1
+Please enter your username: God'-- 
+Please Enter your password: shuheuhdwu
+Wrong password or User does not exist
+
+Script done on 2026-12-30 21:05:10+03:00 [COMMAND_EXIT_CODE="0"]

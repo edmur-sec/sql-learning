@@ -1,6 +1,6 @@
 # SQL learning
 
-My notes and exercises from learning SQL, using SQLite and the [Chinook](https://github.com/lerocha/chinook-database) sample database (an online music store).
+My notes and exercises from learning SQL over one week, using SQLite, PostgreSQL and the [Chinook](https://github.com/lerocha/chinook-database) sample database (an online music store). The final project is a small learning tracker that I broke with SQL injection and then fixed: see the [report](REPORT.md).
 
 ## Day 1 — SELECT basics
 
@@ -50,6 +50,18 @@ erDiagram
 - [Notes (Russian)](notes/day6.md) — the original Russian version of the same notes.
 - [Lab drafts](sql_injection/sql.injection.txt) — raw working notes from labs 1–3.
 
+## Day 7 — Break your own database
+
+> **Warning.** [`tracker_vulnerable.py`](tracker_vulnerable.py) is intentionally vulnerable and is meant only for learning in a local lab. Do not use it or copy code from it.
+
+I wrote a vulnerable copy of my learning tracker, broke it, and fixed the original.
+
+- **[Report (English)](REPORT.md)** — four findings with steps, evidence, severity, and fixes: authentication bypass, UNION injection, leak through error messages, plaintext passwords.
+- [Report (Russian)](REPORT.ru.md) — the original Russian version of the report.
+- [Fixed tracker](tracker.py) — parameterized queries, errors written to a log, registration and login with salted PBKDF2 hashes.
+- [Evidence](notes/evidence) — program output before and after the fix.
+- [Notes (Russian)](notes/day7.md) — how the work went, step by step, with mistakes and lessons.
+
 ## How to run
 
 The database file is not included in this repository. Download `chinook.db` (SQLite version) into `data/`, then run:
@@ -63,19 +75,45 @@ sqlite3 data/play.db < sql/day4.sql
 python3 demo/injection_demo.py
 ```
 
-The learning tracker database from day 4 is built from the files in the repository:
+### Learning tracker
+
+Run everything from the project folder, in this order. First create the tables (this deletes existing tracker data):
 
 ```bash
+mkdir -p data
 sqlite3 data/tracker.db < sql/schema.sql
-sqlite3 data/tracker.db < sql/seed.sql
-sqlite3 data/tracker.db < sql/queries.sql
 ```
 
-The day 5 program works with that SQLite database (run it from the project folder):
+`sql/seed.sql` contains no users, so create them in the program (item 2, "Create account"). The first account gets `id = 1`, and all solves in `sql/seed.sql` belong to it, so register before loading the data. To leave the program, log in and choose `0`.
 
 ```bash
 python3 tracker.py
 ```
+
+Then load the data and, if you want, run the day 4 queries:
+
+```bash
+sqlite3 data/tracker.db < sql/seed.sql
+sqlite3 data/tracker.db < sql/queries.sql
+```
+
+New accounts always get the `user` role. To make one an administrator, put your username in place of `NAME`:
+
+```bash
+sqlite3 data/tracker.db "UPDATE Users SET Role='admin' WHERE Username='NAME'"
+```
+
+### Vulnerable version (local lab only)
+
+It uses its own database with test users:
+
+```bash
+sqlite3 data/tracker_vulnerable.db < sql/schema_vulnerable.sql
+sqlite3 data/tracker_vulnerable.db < sql/seed_vulnerable.sql
+python3 tracker_vulnerable.py
+```
+
+### PostgreSQL
 
 The PostgreSQL part of day 5 needs a `tracker` database. Change the role name `anonim` in `sql/day5.sql` to your own:
 

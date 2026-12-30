@@ -1,0 +1,45 @@
+PRAGMA foreign_keys = ON;
+
+DROP TABLE IF EXISTS solves;
+DROP TABLE IF EXISTS challenges;
+DROP TABLE IF EXISTS platforms;
+DROP TABLE IF EXISTS users;
+
+
+CREATE TABLE Platforms (
+id INTEGER PRIMARY KEY,
+Name TEXT NOT NULL UNIQUE,
+Address TEXT NOT NULL
+);
+
+CREATE TABLE Users (
+id INTEGER PRIMARY KEY,
+Username  TEXT NOT NULL UNIQUE,
+Password TEXT NOT NULL,
+Role TEXT NOT NULL DEFAULT 'user' CHECK(Role IN ('user', 'admin'))
+);
+
+
+CREATE TABLE Challenges (
+id INTEGER PRIMARY KEY,
+PlatformId INTEGER NOT NULL,
+Title TEXT NOT NULL,
+Category TEXT NOT NULL,
+Difficulty INTEGER NOT NULL CHECK (Difficulty IN (1,2,3,4,5)),
+FOREIGN KEY (PlatformId) REFERENCES Platforms (id),
+UNIQUE (PlatformId, title) 
+);
+
+
+
+CREATE TABLE Solves (
+id INTEGER PRIMARY KEY,
+UserID INTEGER NOT NULL,
+ChallengeId INTEGER NOT NULL,
+SolvedAt DATE NOT NULL,
+Minutes INTEGER NOT NULL,
+Note TEXT,
+FOREIGN KEY (UserId) REFERENCES Users (id),
+FOREIGN KEY (ChallengeId) REFERENCES Challenges (id),
+UNIQUE (UserID, ChallengeID)
+);

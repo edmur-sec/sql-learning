@@ -15,7 +15,8 @@ Address TEXT NOT NULL
 CREATE TABLE Users (
 id INTEGER PRIMARY KEY,
 Username  TEXT NOT NULL UNIQUE,
-Password TEXT NOT NULL,
+PasswordHash BLOB NOT NULL,
+Salt BLOB NOT NULL,
 Role TEXT NOT NULL DEFAULT 'user' CHECK(Role IN ('user', 'admin'))
 );
 

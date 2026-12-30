@@ -1,0 +1,44 @@
+Script started on 2026-12-30 21:05:55+03:00 [COMMAND="python3 tracker.py" TERM="xterm-256color" TTY="/dev/pts/2" COLUMNS="212" LINES="47"]
+
+1 — Login
+2 — Create account
+Enter a number: 2
+Enter your Username: God
+Enter your password: 777
+Username is already taken!
+
+1 — Login
+2 — Create account
+Enter a number: 1
+Please enter your username: God
+Please Enter your password: 777
+Hello God, your status is admin
+
+1 — найти задание
+2 — добавить решение
+3 — статистика
+0 — выход
+Выбор: 1
+Часть названия: 'ORDER BY 2-- 
+
+1 — найти задание
+2 — добавить решение
+3 — статистика
+0 — выход
+Выбор: 1
+Часть названия: 'UNION SELECT username, password FROM Users-- 
+
+1 — найти задание
+2 — добавить решение
+3 — статистика
+0 — выход
+Выбор: 1
+Часть названия: 'ORDER BY 3-- 
+
+1 — найти задание
+2 — добавить решение
+3 — статистика
+0 — выход
+Выбор: 0
+
+Script done on 2026-12-30 21:08:54+03:00 [COMMAND_EXIT_CODE="0"]
