@@ -1,0 +1,552 @@
+# Day 6 — SQL Injection
+
+The day has three parts: first the **PortSwigger Web Security Academy** labs (Burp Suite), then the **"SQL Injection Fundamentals"** module on **Hack The Box Academy**, and finally the defender's view based on **OWASP** and an audit of `tracker.py`.
+
+- [Part 1 — PortSwigger Web Security Academy](#part-1--portswigger-web-security-academy)
+- [Part 2 — HTB Academy: SQL Injection Fundamentals](#part-2--htb-academy-sql-injection-fundamentals)
+- [Part 3 — The defender's view](#part-3--the-defenders-view)
+- [My mistakes and lessons](#my-mistakes-and-lessons)
+
+## Part 1 — PortSwigger Web Security Academy
+
+Tool: Burp Suite Community (Proxy, Repeater, Intruder). I work through the labs myself; for each one I write down the goal, the request, the result, and the takeaways.
+
+### Lab 1 — SQL injection vulnerability in WHERE clause allowing retrieval of hidden data
+
+- [x] solved
+
+**Goal:** make the application show one or more unreleased products.
+
+**Payload** (in the `category` parameter):
+
+```
+' OR 1=1--
+```
+
+**Comments.** The server query from the task description: `SELECT * FROM products WHERE category = 'Gifts' AND released = 1`.
+
+- `'` closes the category string.
+- `OR 1=1` adds an always-true condition, so all rows from all categories match.
+- `--` turns the rest of the query into a comment, and the `released = 1` check is skipped.
+
+My first attempt was `' AND 1=1--`. `AND 1=1` does not widen the selection: only products from the chosen category remain. `OR` widens it.
+
+**Caution:** `OR 1=1` in a real application is dangerous if the same parameter ends up in an `UPDATE` or `DELETE`: the query would affect every row.
+
+### Lab 2 — SQL injection vulnerability allowing login bypass
+
+- [x] solved
+
+**Goal:** log in as `administrator`.
+
+**Payload** (in the `Username` field):
+
+```
+administrator'--
+```
+
+**Comments.** The login query looks like `SELECT * FROM users WHERE username = '...' AND password = '...'`.
+
+- `'` closes the string right after the name `administrator`.
+- `--` disables the password check.
+
+My first attempt was `'administrator--`: the quote before the name closed an empty string and broke the query.
+
+![Login form with the payload before submission](img/day6-lab2-login.png)
+
+*The form with the payload before clicking Log in, so the status is still Not solved.*
+
+### Lab 3 — SQL injection UNION attack, determining the number of columns returned by the query
+
+- [x] solved
+
+**Goal:** determine the number of columns in the category filter query by adding a row of `NULL` values through `UNION`.
+
+**Payload** (in the `category` parameter):
+
+```
+' UNION SELECT NULL, NULL, NULL--
+```
+
+**Comments.**
+
+- `'` closes the category string, `--` disables the rest of the query.
+- Both `SELECT` statements in a `UNION` must have the same number of columns, and the types must be compatible. `NULL` is compatible with any type, so it is convenient for checking the count alone.
+- The method: add one `NULL` at a time until the error disappears and a normal page comes back. Here there are three columns.
+- Another way: `ORDER BY 1`, `ORDER BY 2`, and so on until the first error; the number of columns is one less than that number.
+- In Oracle, such a `SELECT` needs a `FROM`, for example `FROM dual`.
+
+### Lab 4 — SQL injection UNION attack, finding a column containing text
+
+- [x] solved
+
+**Goal:** find the column compatible with text and display the string the lab gave me.
+
+**Request** (from Repeater):
+
+```
+GET /filter?category=Pets' UNION SELECT NULL, 'KE79AQ', NULL-- HTTP/2
+```
+
+**Result:** `200 OK`, status **Solved**.
+
+**Comments.**
+
+- First the number of columns is determined (three), then the string is substituted in place of one `NULL` at a time.
+- The second column accepted the text. If a column's type does not match, the database returns an error.
+- The value `KE79AQ` is random: each lab instance generates its own.
+- The text column found here will be useful later for extracting data from other tables.
+
+![Request in Repeater and the solved lab](img/day6-lab4-solved.png)
+
+*The session cookie value is redacted in the screenshot.*
+
+### Lab 5 — SQL injection UNION attack, retrieving data from other tables
+
+- [x] solved
+
+**Goal:** use `UNION` to extract all logins and passwords from the `users` table, then log in as `administrator`.
+
+**Request** (from Repeater):
+
+```
+GET /filter?category=Pets' UNION SELECT USERNAME, PASSWORD FROM USERS-- HTTP/2
+```
+
+**Result:** the response contained the row `administrator` / `8jhkt7e9aml5lvfil86j`. Logging in with these credentials — **Solved**.
+
+**Comments.**
+
+- The number of columns is two (in lab 4 it was three), so instead of `NULL`/string the actual column names are substituted.
+- `FROM USERS` adds the data source instead of `FROM dual` or no `FROM`.
+- The case of the table and column names did not matter here (`USERS`, `USERNAME`, `PASSWORD`), although in real DBMSs this depends on settings.
+- The password is a value generated by the lab itself for this training instance; there is no real user data in it.
+
+![Request extracting username/password from the users table](img/day6-lab5-request.png)
+
+*The session cookie value is redacted in the screenshot.*
+
+![Lab solved after logging in as administrator](img/day6-lab5-solved.png)
+
+### Lab 6 — SQL injection UNION attack, retrieving multiple values in a single column
+
+- [x] solved
+
+**Goal:** extract all logins and passwords using only one text column, then log in as `administrator`.
+
+**Request** (from Repeater):
+
+```
+GET /filter?category=Gifts' UNION SELECT NULL, USERNAME || '~' || PASSWORD FROM USERS-- HTTP/2
+```
+
+**Result:** the product list showed the string `administrator~y4aszlh3463zcs7xls44`. Logging in with these credentials — **Solved**.
+
+**Comments.**
+
+- Only one text column is used (the second one), the first is `NULL`.
+- `||` in PostgreSQL/Oracle concatenates strings. The login and password are joined with `||` using `'~'` as a separator so I can split them myself afterwards.
+- The same technique is useful when there are fewer text columns than needed values.
+
+![Request concatenating username and password with ||](img/day6-lab6-request.png)
+
+*The session cookie value is redacted in the screenshot.*
+
+![Lab solved after logging in as administrator](img/day6-lab6-solved.png)
+
+### Lab 7 — SQL injection attack, querying the database type and version on MySQL and Microsoft
+
+- [x] solved
+
+**Goal:** extract the DBMS version string (MySQL or Microsoft SQL Server).
+
+**Steps and requests** (from Repeater):
+
+1. Comment check: `' UNION SELECT NULL, NULL# ` — here `--` did not work, but `#` did. This was the first sign that the DBMS is MySQL, not PostgreSQL/Oracle/SQLite (in MySQL `--` requires a space after it, `#` works without one).
+2. Column count verified again: `' UNION SELECT NULL, 'A'#` — two columns.
+3. Final payload: `' UNION SELECT NULL, @@version# `.
+
+**Result:** `200 OK`, status **Solved**.
+
+**Comments.**
+
+- `@@version` is a MySQL system variable with the version string; Microsoft SQL Server uses `@@version` too, but the text differs; MySQL also has the function `version()`.
+- The version appeared in the response body, in the product list below the HTML header. In Repeater this is visible if you scroll down rather than looking only at the top where `<head>` is shown. It is easier to check the whole response with the search (magnifying glass icon) for `version` or by opening **Render**/**Show response in browser**.
+- The lab status (**Solved**) is checked by Burp itself based on the successful request, not on whether you saw the text on screen.
+
+![Comment and column count check](img/day6-lab7-request.png)
+
+*The session cookie value is redacted in the screenshot.*
+
+![Lab solved, DBMS version visible](img/day6-lab7-solved.png)
+
+### Lab 8 — SQL injection attack, listing the database contents on non-Oracle databases
+
+- [x] solved
+
+**Goal:** find the table and columns with logins and passwords on my own (their names are not given), extract the `administrator` password, and log in.
+
+#### Step 1 — list of tables
+
+```
+' UNION SELECT NULL, table_name FROM information_schema.tables WHERE table_name LIKE '%user%'--
+```
+
+The response returned many PostgreSQL system tables (`pg_user`, `user_mappings`, `user_defined_types`, etc.) and one with a random suffix — **`users_crmiqm`**. That was the one needed.
+
+**Mistake 1.** At first I mistook `pg_user` for the target table — it is a built-in PostgreSQL system catalog that does not hold the application's users. A query to it with made-up column names returned `500 Internal Server Error` because those columns do not exist there.
+
+**How to recognize the right table:** PostgreSQL system objects and `information_schema` have the same names in every database (`pg_user`, `user_mappings`, `pg_stat_user_tables`, etc.) and can be recognized by the `pg_` prefix or because the name is familiar from the PostgreSQL docs. Tables created by the application itself are named by the lab with a random suffix (`users_crmiqm`) so they cannot be guessed. It is more reliable to filter by schema: `WHERE table_schema = 'public'`.
+
+#### Step 2 — columns of the `users_crmiqm` table
+
+```
+' UNION SELECT NULL, column_name FROM information_schema.columns WHERE table_name = 'users_crmiqm'-- HTTP/2
+```
+
+**Mistake 2.** Even before the right table was found, `passwords` was substituted instead of `column_name` — that is, two different catalogs were confused: `information_schema.columns` stores *column names* of any table, not their contents. This also resulted in a `500`.
+
+Once the table and the correct catalog column were combined, the real names came back: **`password_diemiv`** and **`username_iusigu`**. They are intentionally random, so guessing them beforehand was impossible — that is exactly why steps 1–2 were needed.
+
+#### Step 3 — the password itself
+
+```
+' UNION SELECT password_diemiv, username_iusigu FROM users_crmiqm-- HTTP/2
+```
+
+**Result:** the response contained `bb9ih1fiakss77tzpe4p` / `administrator`. Logging in with these credentials — **Solved**.
+
+#### Summary of mistakes
+
+The common cause of both 500 errors was mixing up three different things: *where table names are stored* (`information_schema.tables`), *where column names are stored* (`information_schema.columns`), and *where the actual data is stored* (the found table `users_crmiqm`). Once these three steps were separated and executed in order, the query worked immediately.
+
+![List of tables with users_crmiqm among PostgreSQL system objects](img/day6-lab8-tables-list.png)
+
+![Column query for the users_crmiqm table](img/day6-lab8-columns-request.png)
+
+*The session cookie value is redacted in the screenshot.*
+
+![Final query: the administrator's password and login](img/day6-lab8-final-request.png)
+
+*The session cookie value is redacted in the screenshot.*
+
+![Lab solved after logging in as administrator](img/day6-lab8-solved.png)
+
+### Lab 9 — Blind SQL injection with conditional responses
+
+- [x] solved
+
+**Goal:** through the `TrackingId` cookie, without seeing any errors or the query result directly, using only one indicator — whether `Welcome back` appears on the page — recover the `administrator` password character by character and log in.
+
+#### Step 1 — understand what is different from previous labs
+
+Before, the query result was visible directly in the response (via `UNION`). Here the result is not displayed anywhere: the application only decides whether to show `Welcome back` or not. This is called **blind (boolean-based) SQL injection**. The injection point is not the `category` parameter but the `TrackingId` cookie.
+
+**Mistake 1 (conceptual).** At first I tried to combine this lab with techniques from lab 8 — bringing `information_schema` into the condition, even though the table and column names (`users`, `username`, `password`) are given in the task description directly and did not need to be found.
+
+#### Step 2 — a long struggle with quotes
+
+The server wraps the **entire** cookie value in a single pair of quotes: `'[value]'`, and does not check anything inside. This led to a series of mistakes:
+
+**Mistake 2.** An extra quote **before** the cookie value itself: `'uSZO6bjStpVOC3ut' AND ...`. Because the template quote and the extra quote ended up next to each other (`''`), it produced an empty string followed by syntactic garbage.
+
+**Mistake 3.** A closing quote **after** the last character was added without looking at the overall quote balance. In fact the server closes the string at the end with its own last quote. Adding another one manually makes the total number of quotes odd, and the string does not close properly.
+
+**Mistake 4.** A standalone `CASE WHEN ... THEN ...` without `END`, mixed with an `information_schema` query — unnecessary complexity combined with an unclosed construct.
+
+**The rule that emerged:** the entire cookie value is inserted between one pair of template quotes. For the query to remain syntactically valid, the quotes inside the value itself must come in **pairs** — exactly as many opening as closing — and the last unmatched quote in the payload will be closed by the one the server adds at the very end.
+
+#### Step 3 — a simple test of the injection
+
+```
+TrackingId=uSZO6bjStpVOC3ut' AND '1'='1
+```
+versus
+```
+TrackingId=uSZO6bjStpVOC3ut' AND '1'='2
+```
+
+`Welcome back` appears only in the first case — the injection is confirmed.
+
+#### Step 4 — manual check with SUBSTRING
+
+```
+TrackingId=uSZO6bjStpVOC3ut' AND SUBSTRING((SELECT Password FROM Users WHERE Username = 'Administrator'), 1, 1) > 'z
+```
+
+This query, despite the missing quote at the very end, is syntactically valid (see the rule above) — the server closes it itself.
+
+#### Step 5 — automation with Intruder
+
+Manually testing 36 characters for each of ~20 password positions is impractical, so the next step is **Burp Intruder**.
+
+**Mistake 5.** In the Community edition of Burp, the **Add from list...** dropdown in Payloads is marked `[Pro version only]` and does not work: instead of an actual range of characters, two placeholder strings were added to the list — literally the text `a-z (lowercase)` and `0-9`, and Intruder just sent those as values.
+
+**Fix:** payload type — **Brute forcer**, `Character set: abcdefghijklmnopqrstuvwxyz0123456789`, `Min length` and `Max length` — `1`. This produced exactly 36 meaningful requests instead of two meaningless ones.
+
+**Mistake 6.** The Intruder settings needed inside the attack (**Grep — Match**, where the `Welcome back` indicator is entered) were confused with the global Burp settings (the gear icon in the top-right corner of the program). They are found on the right panel inside the attack tab itself, under the gear icon next to **Payloads** and **Resource pool**.
+
+**Mistake 7 (unrelated to settings).** While working through quotes and Intruder, the lab instance **expired** — PortSwigger closes an inactive lab after roughly 15–30 minutes. All 36 requests failed with `Status code: 0` and an `Error` flag, meaning they never reached the server at all. The fix — reopen the lab in the browser, get a new address and a new `TrackingId`, and rebuild the request and the attack from scratch.
+
+#### Step 6 — the working attack
+
+Payload for the first password position:
+
+```
+TrackingId=uSZO6bjStpVOC3ut' AND (SELECT SUBSTRING(password,1,1) FROM users WHERE Username = 'administrator') ='§a§
+```
+
+With `§a§` around the last character — Intruder substituted all 36 characters from the `Character set` one by one.
+
+**Result of the first run:** a match on the character **`x`** — the first letter of the password. The same row also differed in response length (`5623` vs `5562` for the rest) — another independent indicator of a match.
+
+The procedure was then repeated for each following position — `SUBSTRING(password,2,1)`, `SUBSTRING(password,3,1)`, and so on, each time restarting the attack and looking for the row with `Welcome Back = 1`.
+
+**Result:** the entire administrator password was recovered character by character (the last checked position was the 20th, character `o`). Logging in as `administrator` with this password — **Solved**.
+
+#### Conclusion
+
+This lab turned out to be much harder than the previous ones: errors could be in four different places at once (SQL syntax, Burp payload settings, Grep-Match settings, expired instance), and each had to be found separately, one at a time. But in the end the entire path — from "where do I even put the payload" to recovering the password character by character through brute force in Intruder — was done by hand, with an understanding of why each specific attempt did not work, rather than by guessing.
+
+![Correct Brute forcer and Grep-Match setup](img/day6-lab9-intruder-config.png)
+
+*Cookie values are redacted in the screenshot.*
+
+![Expired lab instance — all 36 requests with an error](img/day6-lab9-dead-lab.png)
+
+*Cookie values are redacted in the screenshot.*
+
+![First successful run: match on the letter x](img/day6-lab9-first-match.png)
+
+![Run on the last, 20th password position: match on the letter o](img/day6-lab9-last-position.png)
+
+*The cookie value is redacted in the screenshot.*
+
+![Lab solved after logging in as administrator with the recovered password](img/day6-lab9-solved.png)
+
+## Part 2 — HTB Academy: SQL Injection Fundamentals
+
+After PortSwigger on the same day — the **"SQL Injection Fundamentals"** module on [Hack The Box Academy](https://academy.hackthebox.com/). Sections 8–13 and 16 (the entire planned part) plus section 14 "Reading Files" beyond the plan were completed. Module progress — **88.24%** (15 out of 17 sections); "Writing Files" and the final Skills Assessment remain.
+
+### About the HTB Academy platform
+
+HTB Academy is a learning platform from Hack The Box focused on practical offensive security. The main difference from video courses: theory is immediately backed up by working on live vulnerable targets right in the browser — a section cannot be closed until the task is actually completed.
+
+- Material is split into **modules**, a module into **sections**. "SQL Injection Fundamentals" is marked as Regular / Offensive, 17 sections, 12 of them interactive.
+- Three section types: **Theory** (pure theory), **Interactive** (theory plus practice on a target), and the final **Skills Assessment** (a comprehensive lab without hints).
+- Progress is measured in percent and grows as section questions are answered.
+- Questions and modules award Cubes and XP.
+- **Targets** are started with the Spawn button, live for a limited time (here ~80 minutes), and are accessed at an `IP:port` address.
+
+**Pros for the cybersecurity path:** practice in action — real injection into a real web application; direct career link (Academy leads to CPTS, CBBH certifications); answers cannot be copied — they must be extracted from the system.
+
+**What to plan for:** the timer on targets creates pressure (missed it — restart, address and port change); the entire interface is in English (for me this doubles as language practice); the focus is on offense, defense and vulnerability theory get less space — I fill that in separately.
+
+### Module progress
+
+The module has 17 sections in 7 thematic blocks. 15 out of 17 completed → 88.24%. "Writing Files" (section 15) and Skills Assessment (section 17) remain.
+
+| Group | Sections | Status |
+| --- | --- | --- |
+| 1. Introduction | Introduction | Done |
+| 2. Databases | Intro to Databases, Types of Databases | Done |
+| 3. MySQL | Intro to MySQL, SQL Statements, Query Results, SQL Operators | Done |
+| 4. SQL Injections | Intro to SQLi, Subverting Query Logic, Using Comments, Union Clause, Union Injection | Done |
+| 5. Exploitation | Database Enumeration, Reading Files, Writing Files | 2 of 3 |
+| 6. Mitigations | Mitigating SQL Injection | Done |
+| 7. Closing it Out | Skills Assessment | Not started |
+
+Today's plan — sections 8–13 and 16 — is fully complete (the entire "SQL Injections" block 8–12, the first "Exploitation" section 13, and the defense theory 16). Section 14 "Reading Files" was completed beyond the plan.
+
+### Sections covered
+
+| # | Section | Type | Summary |
+| --- | --- | --- | --- |
+| 8 | Intro to SQL Injections | Theory | What SQLi is and what types exist |
+| 9 | Subverting Query Logic | Practice | Bypassing the login form |
+| 10 | Using Comments | Practice | Comments inside the injection |
+| 11 | Union Clause | Practice | UNION basics |
+| 12 | Union Injection | Practice | UNION injection on a live target |
+| 13 | Database Enumeration | Practice | Enumerating databases via information_schema |
+| 14 | Reading Files | Practice | Reading server files via LOAD_FILE |
+| 16 | Mitigating SQL Injection | Theory | Defense against injections |
+
+#### 8. Intro to SQL Injections
+
+Basic theory: injection occurs when user input goes directly into an SQL query without processing. A quote in the input breaks the query syntax — the first sign of a vulnerability. Types: **in-band** (UNION-based and error-based — the result is immediately visible), **blind** (boolean- and time-based — no output, the answer is read from page behavior), and **out-of-band**.
+
+#### 9. Subverting Query Logic
+
+Authentication bypass — the first real attack. A quote `'` closes the string in the query, the condition `OR '1'='1'` makes the check always true, a comment cuts off the password check. Classic payloads: `admin'-- -` (log in as admin by cutting off the password check) and `' OR 1=1-- -`.
+
+#### 10. Using Comments
+
+Three kinds of comments in MySQL/MariaDB: `-- ` (double dash, **a space after it is mandatory**, so in practice `-- -` is used), `#` (hash), and inline `/**/`. They are needed to cut off the "tail" of the original query that would otherwise break the injection.
+
+#### 11. Union Clause
+
+The `UNION` operator appends the result of its `SELECT` to the original one. Two strict conditions: **the same number of columns** in both queries and **compatible data types**. The column count is determined with `ORDER BY N` (increase N until an error) or with `UNION SELECT 1,2,3,...`.
+
+#### 12. Union Injection
+
+UNION injection in practice. Steps: determine the column count → find which columns are actually displayed on the page (put marker numbers there) → substitute the needed data or functions into those "visible" columns. This is the framework for all further extraction.
+
+#### 13. Database Enumeration
+
+DBMS fingerprinting via `@@version` (returned `10.3.22-MariaDB` — so it is MariaDB). Then the `information_schema` database with metadata: the `SCHEMATA` table (`SCHEMA_NAME` column — names of all databases), `TABLES` (`TABLE_NAME`, `TABLE_SCHEMA` — tables and their database), `COLUMNS` (`COLUMN_NAME` — columns). The `database()` function gives the current database. The attack chain: **databases → tables → columns → extraction**. Using it I extracted the `credentials` table from the `dev` database.
+
+#### 14. Reading Files (beyond the plan)
+
+First — privilege reconnaissance: `user()` / `current_user()` (who we are), `super_priv` and the `FILE` privilege from `information_schema.user_privileges`. If `FILE` is present, the `LOAD_FILE('/etc/passwd')` function reads server files directly through the injection. The source code of `search.php` was read the same way, and inside it — the path to a config file with database credentials.
+
+#### 16. Mitigating SQL Injection
+
+Defense theory. The main method is **parameterized queries** (prepared statements), where data and code are separated and input cannot become part of the query. Plus input validation and escaping, the **principle of least privilege** for the database user (to prevent excess `FILE`/`SUPER` privileges), and a WAF as an additional layer.
+
+### Practice on targets
+
+On HTB Academy a "lab" is a live target that you start up and exploit to answer the section's question. There are no separate "rooms" as on TryHackMe in this module — the practice is built into the interactive sections.
+
+| Sections | What I did on the target |
+| --- | --- |
+| 9–12 (SQL Injections) | Login bypass, comments, column count guessing, first UNION injection in a web form |
+| 13 Database Enumeration | Extracted database, table, and column names and a dump of `credentials` via `information_schema` |
+| 14 Reading Files | Read `/etc/passwd` and the `search.php` source via `LOAD_FILE` |
+
+Targets (addresses change on each restart, recorded for history):
+
+- `154.57.164.75:42005` — a target with a MySQL/MariaDB database. Here I dealt with the MySQL 9.7 client and **error 2059** (`mysql_native_password`); solved by switching to the MariaDB client with `--skip-ssl`.
+- `154.57.164.72:39177` — a web application (ilfreight / chattr) for exploitation. All the UNION practice and file reading happened here.
+
+### Key techniques and skills
+
+Today I reinforced the full chain "from connecting to the database to reading server files":
+
+- Connecting to a remote database with the `mysql`/`mariadb` client using `-h`, `-P`, `-p` flags; the difference between MySQL 9.x and MariaDB (the removed `mysql_native_password` plugin).
+- Navigating the DBMS: `SHOW DATABASES` → `USE` → `SHOW TABLES` → `DESCRIBE` → `SELECT`.
+- Breaking query logic with a quote and `OR 1=1`, authentication bypass.
+- Comments `-- -`, `#`, `/**/` for cutting off the tail of the original query.
+- UNION injection: guessing the column count (`ORDER BY` / `UNION SELECT 1,2,3`) and finding displayed columns.
+- Enumeration via `information_schema` (`SCHEMATA`, `TABLES`, `COLUMNS`) and `database()`, `@@version` for fingerprinting.
+- Reading files via `LOAD_FILE` with the `FILE` privilege; finding credentials in source code (include chain → config).
+- Defense: prepared statements, input validation, the principle of least privilege.
+
+### What remains and next steps
+
+Two sections remain until 100%:
+
+- **Section 15 — Writing Files.** Writing files via `INTO OUTFILE`, a web shell and RCE. The most "combat" section: the path from injection to server takeover. This is where I stopped. Next step: check the `FILE` privilege and the `secure_file_priv` variable, upload a test `proof.txt`, then `shell.php`.
+- **Section 17 — Skills Assessment.** The final comprehensive lab in a black-box scenario (client chattr GmbH): without hints, find and exploit SQLi on my own, intercepting HTTPS traffic through Burp Suite. A test of the entire module.
+
+## Part 3 — The defender's view
+
+Source: [OWASP SQL Injection Prevention Cheat Sheet](https://cheatsheetseries.owasp.org/cheatsheets/SQL_Injection_Prevention_Cheat_Sheet.html) (EN).
+
+- [x] 1. Read the OWASP cheat sheet
+- [x] 2. Check every query in `tracker.py`
+- [x] 3. Decide whether a whitelist is needed
+- [x] 4. Answer five questions
+
+### Item 1 — OWASP defense hierarchy
+
+| Level | Defense | Purpose |
+|---|---|---|
+| 1 | Parameterized queries | values |
+| 2 | Allow-list | table and column names, `ASC`/`DESC` |
+| Not recommended | Manual escaping | — |
+| Additional | Least privilege, input validation | reduce damage |
+
+**What I understood:** there are several defense methods: parameterized queries, allow-lists (for example, for sorting), manual escaping, and least privilege. It is better to combine them, like multiple lines of defense. Even if the injection succeeds, a user with read-only rights will cause less damage to the database than a superadmin.
+
+*Clarification:* manual escaping is not part of these lines of defense; OWASP strongly discourages it. What should be combined is parameters, an allow-list where a parameter is not possible, least privilege, and input validation. Read-only rights do not stop an attacker from stealing data — they stop them from modifying or deleting it.
+
+### Item 2 — auditing `tracker.py`
+
+| Query | What comes from outside | How it is protected |
+|---|---|---|
+| `PRAGMA foreign_keys` | nothing, the text is hardcoded | fixed query text |
+| `find_user` | login | `?` placeholder |
+| `search_challenges` | part of the title | `?` placeholder |
+| `add_solve` | challenge number, minutes, note (`UserId` comes from the database) | `?` placeholders |
+| `stats` | nothing, the text is hardcoded | fixed query text |
+
+*Clarification:* at first I wrote that the data is "escaped with the question mark." That is the wrong word. Escaping modifies the input itself and glues it into the query text. A placeholder does not glue anything: the query and the value are sent separately.
+
+**The f-string in `search_challenges`.** My answer: the data still goes through `?`, so the input is safe.
+
+*Clarification:* there is concatenation here, but what is concatenated is the value (`%word%`), not the SQL text. What would be dangerous is `f"... LIKE '%{term}%'"`.
+
+**Does `tracker_ro` from day 5 apply here:** no, I did not connect it to the program; I worked on it separately.
+
+*Clarification:* `tracker.py` opens the SQLite file `data/tracker.db`, while `tracker_ro` is a PostgreSQL role. SQLite has no roles — access is determined by file permissions. Besides, `tracker_ro` alone would not be enough for the program: `add_solve` does an `INSERT`.
+
+**Input check** (what I entered and what I got):
+
+- Search with a quote (`'`): result empty, no error — the quote went through as an ordinary character thanks to the parameterized query.
+- Search with `%`: all 48 challenges returned — `%` inside `LIKE` still works as a wildcard because the parameter is substituted inside the `%…%` pattern in the query itself.
+- Login with a quote in the name: "User does not exist" — the injection did not work.
+
+### Item 3 — allow-list
+
+**Are there column names or sorting set from outside:** no. `ORDER BY`, `ASC`, and `DESC` are not used in the program; the user enters only data.
+
+*Clarification:* table and column names are also never taken from input; they are all written in the code.
+
+**Decision:** an allow-list is not needed right now. It will be needed if sorting selection is added: `?` does not substitute column names or `ASC`/`DESC`.
+
+### Self-check questions
+
+**1. Why does string concatenation lead to injection, while a placeholder does not? Compare with your first guess.**
+With concatenation, what is entered in the name field becomes code. For example, `OR '1'='1'` is always true. If a question mark is used instead of concatenation, the harmful code simply will not execute.
+
+*Clarification:* in `' OR '1'='1` the first quote closes the string, so everything after it is read by the database as SQL. With `?` the database parses the query first and receives the value separately, so it looks for a user with the literal name `' OR '1'='1`. The password check (`AND Password = ...`) is cut off not by `OR` but by the `--` comment: `AND` is evaluated before `OR`.
+
+**Comparison with my first guess (day 2).** I generally agree: user input is one of the most vulnerable points for a classic injection. Back then I had not yet seen how it works in practice. Now I understand the role of the quote and the comment and know how to secure my code.
+
+*Clarification:* on day 2 I started with input filtering and called parameterized queries the most reliable only afterwards. According to OWASP, the order is the opposite: parameters are the primary defense, input validation complements it but does not replace it.
+
+**2. Why does an attacker need the column count, and where do they learn the table names?**
+In a `UNION` the column count must match the original query, otherwise there will be an error: if there are 3, neither 2 nor 4 will work. The count can be found in two ways:
+
+- `ORDER BY 1`, `ORDER BY 2`, `ORDER BY 3`… While the response is 200, the column exists; a 500 means the number exceeds the column count.
+- `UNION SELECT NULL, NULL, NULL`, adding `NULL` until the error disappears.
+
+Then a value is substituted in place of `NULL` to check which column accepts strings. If only one column out of three is needed: `UNION SELECT NULL, needed_column, NULL FROM table`. The names come from the system schema: one table stores the list of tables, another stores the list of columns.
+
+*Clarification:* what is counted is the columns of the original `SELECT`, not of the whole table. If the error appeared on `ORDER BY 4`, there are 3 columns. `NULL` is convenient because it matches any type. The system tables are called `information_schema.tables` and `information_schema.columns` (PostgreSQL, MySQL, MSSQL). In SQLite it is `sqlite_master` instead; in Oracle it is `all_tables` and `all_tab_columns`.
+
+**3. How does blind injection differ from UNION injection, and why can it still be exploited?**
+With UNION injection, the database response is displayed directly on screen. With blind injection, the data is not displayed, but inferences can be made from indirect signs: by something appearing on the page or by a delay.
+
+In lab 9 the indicator was `Welcome back`: condition true — the message appears, false — it does not. This way I asked yes-or-no questions: does the `users` table exist, is there an administrator in it, how many characters are in the password. Then I brute-forced the password one character at a time. The password was never on screen, but I recovered it.
+
+If the page does not change, a delay can be used, for example 10 seconds: condition true — the page is delayed, false — it loads immediately.
+
+*Clarification:* the function is called `SUBSTRING` (in Oracle and SQLite `SUBSTR`); length is given by `LENGTH`. The `TrackingId` cookie is the injection point, and the server responds. The delay must depend on the condition (`CASE WHEN ... THEN pg_sleep(10) ...`), otherwise it only proves the injection itself. Character-by-character brute force is fast: for 20 characters out of 36 possible, no more than 20 × 36 = 720 requests are needed, not 36²⁰. If time-based does not help either, there is the out-of-band channel, for example a DNS request from the database server.
+
+**4. Name the main OWASP defenses in order of priority. Why is manual escaping a bad idea?**
+1. Parameterized queries.
+2. Allow-lists.
+3. Manual escaping — not recommended, can lead to errors. DBMSs differ (SQLite, PostgreSQL, Microsoft SQL), and the syntax is different.
+4. Least privilege: the fewer the rights, the less the damage. But even with read-only rights, important information can be stolen.
+
+*Clarification:* an allow-list is not a quantity limit but a predefined set of allowed names in the code. I initially confused escaping with filtering: a filter rejects `O'Neill`, while escaping turns it into `O''Neill` and glues it into the query. OWASP's reasons against escaping: the rules are not obvious; they differ across DBMSs; they are affected by settings (in MySQL `NO_BACKSLASH_ESCAPES` disables `\` escaping). The `#` comment exists in MySQL but not in Oracle — there it is `--`.
+
+**5. What is second-order injection and why is it hard to notice?**
+It is a two-step injection. First, the harmful text is sent to the database and does nothing. Then it is read from the database, ends up in another query, and executes. With first-order injection, it fires immediately.
+
+*Clarification:* example — a note `' OR '1'='1` in the `Note` field. `add_solve` will save it safely, as ordinary text. It becomes dangerous if other code concatenates this note into a new query. It is hard to notice for three reasons: saving and triggering are separated in time and in different parts of the code; data from one's own database is trusted; checking the input form will reveal nothing. Defense: parameters in every query, even if the value comes from one's own database.
+
+## My mistakes and lessons
+
+- **Quote placement (labs 2 and 9).** I put it in the wrong place or added an extra one. Lesson: first picture the entire query and count the quotes.
+- **`AND` instead of `OR` (lab 1).** `AND` narrows the selection, `OR` widens it.
+- **System table instead of the application table (lab 8).** Lesson: look at the schema, not just a similar name.
+- **Column names vs. actual data (lab 8).** The system schema stores names; the content is in the table itself.
+- **Unnecessary overcomplication (lab 9).** I searched for names that were already given in the task description. Lesson: read the task carefully first.
+- **Tool settings (lab 9).** I confused the attack settings with Burp's global settings. I also did not immediately notice that the lab had expired. Lesson: if all requests fail in a row, first check whether the server is reachable.
+- **"Escaped" instead of "passed as a parameter" (part 3).** These are different things: a placeholder does not glue anything into the query.
+- **Escaping vs. filtering (part 3).** A filter rejects the input; escaping modifies it.
+- **The `#` comment (part 3).** It exists in MySQL, not in Oracle.
+
+**Main lesson:** change one thing at a time and check the result. When there are several errors at once, there is no other way to figure out which one is in the way.

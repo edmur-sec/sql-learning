@@ -44,6 +44,12 @@ erDiagram
 - [Queries](sql/day5.sql) — `CREATE ROLE`, `GRANT`, `SET ROLE`, and a strict typing check.
 - Python `sqlite3` warm-up: [create and fill a table](demo/SQL_base.py), then [read and update it](demo/SQL_base2.py).
 
+## Day 6 — SQL injection
+
+- [Notes (English)](notes/day6.en.md) — PortSwigger and HTB Academy labs, the defender's view (OWASP cheat sheet, tracker.py audit, input checks), mistakes and lessons, and self-check questions.
+- [Notes (Russian)](notes/day6.md) — the original Russian version of the same notes.
+- [Lab drafts](sql_injection/sql.injection.txt) — raw working notes from labs 1–3.
+
 ## How to run
 
 The database file is not included in this repository. Download `chinook.db` (SQLite version) into `data/`, then run:
