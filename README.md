@@ -1,6 +1,6 @@
 # SQL learning
 
-My notes and exercises from learning SQL over one week, using SQLite, PostgreSQL and the [Chinook](https://github.com/lerocha/chinook-database) sample database (an online music store). The final project is a small learning tracker that I broke with SQL injection and then fixed: see the [report](REPORT.md).
+My notes and exercises from learning SQL over one week, using SQLite, PostgreSQL and the [Chinook](https://github.com/lerocha/chinook-database) sample database (an online music store). The final project is a small learning tracker that I broke with SQL injection and then fixed: see the [report](REPORT.md). The week is finished, and the [retrospective](notes/retro.en.md) tells how it went.
 
 ## Day 1 — SELECT basics
 
@@ -61,6 +61,13 @@ I wrote a vulnerable copy of my learning tracker, broke it, and fixed the origin
 - [Fixed tracker](tracker.py) — parameterized queries, errors written to a log, registration and login with salted PBKDF2 hashes.
 - [Evidence](notes/evidence) — program output before and after the fix.
 - [Notes (Russian)](notes/day7.md) — how the work went, step by step, with mistakes and lessons.
+
+## Day 8 — Self-check and retrospective
+
+The last day of the week: 20 out of 20 on a quiz about days 1–7, 30 SQL problems on HackerRank, and the HackerRank SQL (Basic) certificate.
+
+- **[Retrospective (English)](notes/retro.en.md)** — the week in numbers, every day with the places where I got stuck, what worked, what slowed me down, and what I take into the Flask week.
+- [Retrospective (Russian)](notes/retro.md) — the original Russian version of the same text.
 
 ## How to run
 
